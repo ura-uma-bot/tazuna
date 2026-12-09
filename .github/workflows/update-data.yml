@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pillow
-      - name: Scrape GameTora (changed files, new images, events: new cards daily, all on Mondays)
+      - name: "Scrape GameTora (changed files, new images; events: new cards daily, all on Mondays)"
         run: python3 scraper/update.py
       - name: Commit if anything changed
         run: |
