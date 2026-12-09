@@ -1,0 +1,27 @@
+# Copy to state/rules.toml on the server. This file is an example with made-up values.
+crown_bonus = 3              # one uma wins every race of a crown
+crown_once_per_team = true
+epithet_points_per_race = 1  # epithet bonus = this x number of races in the epithet
+relation_points = 1          # per pair of umas sharing a relation group
+
+[tournament]
+name = "My Club Cup"
+announced = false            # false = the name stays hidden in /deck and /standings
+
+[scoring]
+win = 3
+lose = -1
+reduced_win = 1              # won, but a teammate finished in the bottom half of the room
+
+[scoring.race_win]           # races worth more than `win`
+"Example Big Race" = 6
+
+[[crown]]
+name = "Example Crown"
+races = ["Race A", "Race B", "Race C"]
+
+[epithet]                    # uma (character name) -> races it must all win
+"Example Uma" = ["Race A", "Race B"]
+
+[[relation]]                 # any two of these in one team = +relation_points
+umas = ["Example Uma", "Another Uma"]

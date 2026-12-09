@@ -1,0 +1,177 @@
+{
+ "1": {
+  "name": "Friendship Bonus",
+  "desc": "Increases the effectiveness of Friendship Training",
+  "symbol": "percent"
+ },
+ "2": {
+  "name": "Mood Effect",
+  "desc": "Amplifies the effect of mood when training together",
+  "symbol": "percent"
+ },
+ "3": {
+  "name": "Speed Bonus",
+  "desc": "Increases Speed gain when training together",
+  "symbol": "none"
+ },
+ "4": {
+  "name": "Stamina Bonus",
+  "desc": "Increases Stamina gain when training together",
+  "symbol": "none"
+ },
+ "5": {
+  "name": "Power Bonus",
+  "desc": "Increases Power gain when training together",
+  "symbol": "none"
+ },
+ "6": {
+  "name": "Guts Bonus",
+  "desc": "Increases Guts gain when training together",
+  "symbol": "none"
+ },
+ "7": {
+  "name": "Wit Bonus",
+  "desc": "Increases Wit gain when training together",
+  "symbol": "none"
+ },
+ "8": {
+  "name": "Training Effectiveness",
+  "desc": "Increases the effectiveness of training performed together",
+  "symbol": "percent"
+ },
+ "9": {
+  "name": "Initial Speed",
+  "desc": "Increases initial Speed when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "10": {
+  "name": "Initial Stamina",
+  "desc": "Increases initial Stamina when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "11": {
+  "name": "Initial Power",
+  "desc": "Increases initial Power when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "12": {
+  "name": "Initial Guts",
+  "desc": "Increases initial Guts when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "13": {
+  "name": "Initial Wit",
+  "desc": "Increases initial Wit when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "14": {
+  "name": "Initial Friendship Gauge",
+  "desc": "Increases initial Friendship Gauge when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "15": {
+  "name": "Race Bonus",
+  "desc": "Increases stat gain from races",
+  "symbol": "percent"
+ },
+ "16": {
+  "name": "Fan Bonus",
+  "desc": "Increases fan gain from races",
+  "symbol": "percent"
+ },
+ "17": {
+  "name": "Hint Levels",
+  "desc": "Increases the level of hints gained through events",
+  "symbol": "level"
+ },
+ "18": {
+  "name": "Hint Frequency",
+  "desc": "Increases the frequency at which hint events occur",
+  "symbol": "percent"
+ },
+ "19": {
+  "name": "Specialty Priority",
+  "desc": "Increases the frequency at which the character participates in their preferred training type",
+  "symbol": "none"
+ },
+ "20": {
+  "name": "Max Speed",
+  "desc": "Increases max Speed value when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "21": {
+  "name": "Max Stamina",
+  "desc": "Increases max Stamina value when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "22": {
+  "name": "Max Power",
+  "desc": "Increases max Power value when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "23": {
+  "name": "Max Guts",
+  "desc": "Increases max Guts value when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "24": {
+  "name": "Max Wit",
+  "desc": "Increases max Wit value when beginning a Career playthrough",
+  "symbol": "none"
+ },
+ "25": {
+  "name": "Event Recovery",
+  "desc": "Increases Energy recovery from this Support Card's events",
+  "symbol": "percent"
+ },
+ "26": {
+  "name": "Event Effectiveness",
+  "desc": "Increases stat gain from this Support Card's events",
+  "symbol": "percent"
+ },
+ "27": {
+  "name": "Failure Protection",
+  "desc": "Decreases the probability of failure when training together",
+  "symbol": "percent"
+ },
+ "28": {
+  "name": "Energy Cost Reduction",
+  "desc": "Decreases Energy consumed when training together",
+  "symbol": "percent"
+ },
+ "29": {
+  "name": "Minigame Effectiveness",
+  "desc": "Increases stat gain from minigames",
+  "symbol": "percent"
+ },
+ "30": {
+  "name": "Skill Point Bonus",
+  "desc": "Increases skill point gain when training together",
+  "symbol": "none"
+ },
+ "31": {
+  "name": "Wit Friendship Recovery",
+  "desc": "Increases Energy recovery from Wit Friendship Training",
+  "symbol": "none"
+ },
+ "32": {
+  "name": "Initial Skill Points Up",
+  "desc": "Initial skill points at the start of training are increased",
+  "symbol": "none"
+ },
+ "33": {
+  "name": "Hint Quantity Bonus",
+  "desc": "",
+  "symbol": null
+ },
+ "41": {
+  "name": "All Stats Bonus",
+  "desc": "All stats bonus",
+  "symbol": null
+ },
+ "9991": {
+  "name": "Increases Stats from Hints",
+  "desc": "Increases stats from hints",
+  "symbol": "none"
+ }
+}

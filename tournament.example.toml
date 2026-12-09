@@ -1,0 +1,24 @@
+# Copy to state/tournament.toml on the server and fill it in by hand. Made-up example.
+# Umas in a team are referenced as "<team id>/<slot>", slot = 1..3 in the order of `umas`.
+
+[[team]]
+id = "alice"
+name = "Alice"
+umas = ["Example Uma", "Another Uma"]   # character names, as used in rules.toml
+fans = [250000, 180000]                 # optional tie-break for personal standings
+
+[[team]]
+id = "bob"
+name = "Bob"
+umas = ["Third Uma"]
+
+# One block per race. `rooms` = finishing order of real umas only (ignore fillers).
+# Two rooms: list both and set winner_room to the room whose winner had the faster time.
+[[race]]
+name = "Race A"
+rooms = [["alice/1", "bob/1", "alice/2"]]
+
+[[penalty]]
+team = "bob"
+points = -3
+reason = "Cancelled race"
