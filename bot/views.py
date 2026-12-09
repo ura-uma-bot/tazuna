@@ -154,7 +154,7 @@ EV_SOURCE = "-# Events: [GameTora](https://gametora.com/umamusume) · names in J
 
 def _outcome(text: str) -> str:
     text = re.sub(r"\n-{3,}\n", " ┃ ", text.strip())
-    text = text.replace("Randomly either ┃", "Random: ").replace("\n\n", "\n")
+    text = text.replace("Randomly either ┃ ", "🎲 ").replace("\n\n", "\n")
     return text.replace("\n", " · ")
 
 
