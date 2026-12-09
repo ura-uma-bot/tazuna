@@ -31,7 +31,13 @@ def _load() -> dict:
 
 
 def get(user_id: int, slot: int) -> dict:
-    return _load().get(str(user_id), {}).get(str(slot)) or {"outfit": None, "cards": [None] * 6}
+    d = _load().get(str(user_id), {}).get(str(slot)) or {"outfit": None, "cards": [None] * 6}
+    d.setdefault("server", "global")
+    return d
+
+
+def server_data(d: dict):
+    return views.STORE[d.get("server", "global")]
 
 
 def save(user_id: int, slot: int, deck: dict) -> None:
@@ -57,7 +63,7 @@ def heading(slot: int) -> str:
 
 
 def deck_container(store: Store, user_id: int, user_name: str | None, slot: int, deck: dict) -> ui.Container:
-    sd = store["global"]
+    sd = store[deck.get("server", "global")]
     o = sd.outfits.get(deck["outfit"]) if deck["outfit"] else None
     who = f"<@{user_id}>" + (f" (`{user_name}`)" if user_name else "")
     total = 0
@@ -88,8 +94,9 @@ def deck_container(store: Store, user_id: int, user_name: str | None, slot: int,
     else:
         top = ui.TextDisplay(f"## {heading(slot)}\nPlayer: {who}\n*No Uma set yet*")
         accent = 0x7F8C8D
+    tag = views.SERVER_TAG[deck.get("server", "global")]
     return ui.Container(top, ui.Separator(), *rows, ui.Separator(),
-                        ui.TextDisplay(f"### SSR points: {total}"), accent_colour=accent)
+                        ui.TextDisplay(f"### SSR points: {total}\n-# {tag} deck"), accent_colour=accent)
 
 
 def deck_view(store: Store, user_id: int, user_name: str | None, slot: int, deck: dict,
@@ -114,8 +121,11 @@ def panel(user: discord.abc.Snowflake, slot: int, picker: tuple | None = None, n
         *[nav(f"DK|{user.id}|{s}", f"Deck {s}", s == slot) for s in (1, 2, 3)],
         Edit(slot, "u", label="Set Uma", emoji="🐴", style=discord.ButtonStyle.primary),
         Edit(slot, "a", label="Add card", emoji="➕", style=discord.ButtonStyle.primary, disabled=full)))
+    jp = deck.get("server") == "jp"
     cont.add_item(ui.ActionRow(
         Edit(slot, "c", label="Clear", emoji="🧹", style=discord.ButtonStyle.secondary),
+        Edit(slot, "s", label="Switch to Global" if jp else "Switch to JP", emoji="🌐" if jp else "🇯🇵",
+             style=discord.ButtonStyle.secondary),
         views.Act(f"D|{user.id}|{slot}", "tzp", label="Share in channel", emoji="📢",
                   style=discord.ButtonStyle.success)))
     if picker:
@@ -127,7 +137,7 @@ def panel(user: discord.abc.Snowflake, slot: int, picker: tuple | None = None, n
         opts = []
         for pos, entry in enumerate(deck["cards"], 1):
             if entry:
-                c = store["global"].supports.get(entry[0])
+                c = store[deck.get("server", "global")].supports.get(entry[0])
                 label = f"{pos}. {c['name']} {c['title']}" if c else f"{pos}. card {entry[0]}"
                 opts.append(discord.SelectOption(label=label[:100], value=str(pos)))
         cont.add_item(ui.ActionRow(Pick(slot, "r", placeholder="➖ Remove a card…", options=opts)))
@@ -139,7 +149,7 @@ def panel_for(user_id: int, slot: int) -> ui.LayoutView:
     return panel(discord.Object(id=user_id), slot)
 
 
-class Edit(ui.DynamicItem[ui.Button], template=r"dke\|(?P<slot>\d)\|(?P<act>[uac])"):
+class Edit(ui.DynamicItem[ui.Button], template=r"dke\|(?P<slot>\d)\|(?P<act>[uacs])"):
     def __init__(self, slot: int, act: str, **kw):
         super().__init__(ui.Button(custom_id=f"dke|{slot}|{act}", **kw))
         self.slot, self.act = slot, act
@@ -153,8 +163,15 @@ class Edit(ui.DynamicItem[ui.Button], template=r"dke\|(?P<slot>\d)\|(?P<act>[uac
             await inter.response.send_modal(UmaModal(self.slot))
         elif self.act == "a":
             await inter.response.send_modal(CardModal(self.slot))
+        elif self.act == "s":
+            d = get(inter.user.id, self.slot)
+            d["server"] = "global" if d["server"] == "jp" else "jp"
+            save(inter.user.id, self.slot, d)
+            note = f"Deck now uses {views.SERVER_TAG[d['server']]} data."
+            await inter.response.edit_message(view=panel(inter.user, self.slot, note=note))
         else:
-            save(inter.user.id, self.slot, {"outfit": None, "cards": [None] * 6})
+            d = get(inter.user.id, self.slot)
+            save(inter.user.id, self.slot, {"server": d["server"], "outfit": None, "cards": [None] * 6})
             await inter.response.edit_message(view=panel(inter.user, self.slot, note="Deck cleared."))
 
 
@@ -170,7 +187,7 @@ class Pick(ui.DynamicItem[ui.Select], template=r"dkp\|(?P<slot>\d)\|(?P<kind>[ua
     async def callback(self, inter: discord.Interaction):
         value = int(inter.data["values"][0])
         d = get(inter.user.id, self.slot)
-        sd = views.STORE["global"]
+        sd = server_data(d)
         if self.kind == "u":
             d["outfit"] = value
             note = f"Uma set to {sd.outfit_label(sd.outfits[value])}."
@@ -184,7 +201,7 @@ class Pick(ui.DynamicItem[ui.Select], template=r"dkp\|(?P<slot>\d)\|(?P<kind>[ua
 
 
 def add_card(d: dict, cid: int, lb: int) -> str:
-    sd = views.STORE["global"]
+    sd = server_data(d)
     try:
         pos = d["cards"].index(None)
     except ValueError:
@@ -210,7 +227,8 @@ class UmaModal(ui.Modal, title="Set Uma"):
         self.slot = slot
 
     async def on_submit(self, inter: discord.Interaction):
-        sd = views.STORE["global"]
+        d = get(inter.user.id, self.slot)
+        sd = server_data(d)
         q = str(self.name)
         rows = search(sd.outfits, sd.outfit_label, q)
         if not rows:
@@ -218,7 +236,6 @@ class UmaModal(ui.Modal, title="Set Uma"):
         pick = best(rows, q)
         if pick is None:
             return await inter.response.edit_message(view=panel(inter.user, self.slot, picker=("u", rows, 4)))
-        d = get(inter.user.id, self.slot)
         d["outfit"] = pick
         save(inter.user.id, self.slot, d)
         await inter.response.edit_message(view=panel(inter.user, self.slot,
@@ -234,7 +251,8 @@ class CardModal(ui.Modal, title="Add support card"):
         self.slot = slot
 
     async def on_submit(self, inter: discord.Interaction):
-        sd = views.STORE["global"]
+        d = get(inter.user.id, self.slot)
+        sd = server_data(d)
         raw = str(self.lb).strip().upper()
         lb = int(raw[0]) if raw[:1].isdigit() and int(raw[0]) <= 4 else 4
         q = str(self.name)
@@ -244,7 +262,6 @@ class CardModal(ui.Modal, title="Add support card"):
         pick = best(rows, q)
         if pick is None:
             return await inter.response.edit_message(view=panel(inter.user, self.slot, picker=("a", rows, lb)))
-        d = get(inter.user.id, self.slot)
         note = add_card(d, pick, lb)
         save(inter.user.id, self.slot, d)
         await inter.response.edit_message(view=panel(inter.user, self.slot, note=note))
