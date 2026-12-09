@@ -38,5 +38,6 @@ GUILD_ID=...        # optional: sync commands instantly to one server
 
 ## Data sources & credits
 - Game data and images: [GameTora](https://gametora.com) (cached, refreshed only when their manifest changes).
-- Training events (Global, English): [steve1316/uma-android-automation](https://github.com/steve1316/uma-android-automation),
-  GPL-3.0 — redistributed in `data/events/` under the same license (see `data/events/NOTICE.md`).
+- Training events (every outfit and support card, JP and Global): GameTora card pages. Event names are
+  English once GameTora has translated them; rewards are rendered in English with Global skill names.
+  New cards are fetched daily, everything is refreshed weekly (`scraper/update.py --full-events`).

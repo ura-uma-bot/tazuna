@@ -58,12 +58,12 @@ class Store:
         self.characters = json.loads((DATA / "characters.json").read_text(encoding="utf-8"))
         ev = DATA / "events"
         load = lambda n: json.loads((ev / f"{n}.json").read_text(encoding="utf-8")) if (ev / f"{n}.json").exists() else {}
-        chars, sups = load("characters"), load("supports")
-        # events shared by most characters (race results, summer camp...) are noise
-        common = Counter(k for e in chars.values() for k in e)
-        generic = {k for k, n in common.items() if n > len(chars) / 3}
-        self.events_chars = {norm(k): {n: c for n, c in v.items() if n not in generic} for k, v in chars.items()}
-        self.events_supports = {norm(k): v for k, v in sups.items()}
+        outfits, sups = load("outfits"), load("supports")
+        # events shared by most outfits (race results, New Year...) are noise
+        common = Counter(k for e in outfits.values() for k in e)
+        generic = {k for k, n in common.items() if n > len(outfits) / 3}
+        self.events_outfits = {int(k): {n: c for n, c in v.items() if n not in generic} for k, v in outfits.items()}
+        self.events_supports = {int(k): v for k, v in sups.items()}
 
     def __getitem__(self, server: str) -> ServerData:
         return self.servers[server]

@@ -15,14 +15,14 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install pillow
-      - name: Scrape GameTora + events (only changed files / new images)
+      - name: Scrape GameTora (changed files, new images, events: new cards daily, all on Mondays)
         run: python3 scraper/update.py
       - name: Commit if anything changed
         run: |

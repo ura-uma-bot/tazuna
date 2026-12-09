@@ -149,7 +149,7 @@ def lb_row(prefix: str, suffix: str, lb: int) -> ui.ActionRow:
 
 
 # ------------------------------------------------------------------ events
-EV_SOURCE = "-# Events: [uma-android-automation](https://github.com/steve1316/uma-android-automation) (GPL-3.0), Global text"
+EV_SOURCE = "-# Events: [GameTora](https://gametora.com/umamusume) · names in Japanese = not translated yet"
 
 
 def _outcome(text: str) -> str:
@@ -249,7 +249,7 @@ def outfit_view(server: str, oid: int, tab: str = "st", stars: int = 0, shared: 
     o = sd.outfits[oid]
     page = stars if tab == "ev" else 0  # the 5th field is the page number on the Events tab
     stars = stars or o["rarity"]
-    pages = event_pages(STORE.events_chars.get(norm(o["name"]), {})) if tab == "ev" else []
+    pages = event_pages(STORE.events_outfits.get(oid, {})) if tab == "ev" else []
     page = min(page, max(len(pages) - 1, 0))
     head = (f"## {emojis.of(oid)} {o['name']}\n**{o['title']}** · {o.get('version', 'Original')} {'★' * o['rarity']}\n"
             f"{o['name_jp']} · released {o['release'] or '—'}")
@@ -337,12 +337,10 @@ def card_view(server: str, cid: int, lb: int = 4, shared: bool = False, tab: str
 
 def card_events_view(server: str, cid: int, lb: int, page: int, shared: bool) -> ui.LayoutView:
     c = STORE[server].supports[cid]
-    key = norm(c["name"])
-    ev = STORE.events_supports.get(key, {})
+    ev = STORE.events_supports.get(cid, {})
     pages = event_pages(ev)
     page = min(page, len(pages) - 1)
-    head = (f"## {c['name']} — events\n**{c['title']}** {c['rarity']}\n"
-            f"-# Events of every {c['name']} card are listed together")
+    head = f"## {c['name']} — events\n**{c['title']}** {c['rarity']}"
     cont = ui.Container(section(head, asset(f"supports/{cid}.png")), ui.Separator(),
                         ui.TextDisplay(pages[page] + "\n" + EV_SOURCE),
                         accent_colour=TYPE_COLOR.get(c["type"], 0x7F8C8D))

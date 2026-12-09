@@ -16,6 +16,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import events
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "scraper" / ".raw"
 DATA = ROOT / "data"
@@ -23,10 +25,8 @@ ASSETS = ROOT / "assets"
 BASE = "https://gametora.com"
 UA = "tazuna-discord-bot (club tournament bot; caches data, low request rate)"
 DATASETS = ["skills", "support-cards", "character-cards", "characters",
-            "races", "support_effects", "ura-objectives"]
+            "races", "support_effects", "ura-objectives", "status-effects", "dict/te_names_by_id_en"]
 DELAY = 0.35  # seconds between image requests
-# Training events (Global, English) from steve1316/uma-android-automation, GPL-3.0.
-EVENTS_SRC = "https://raw.githubusercontent.com/steve1316/uma-android-automation/HEAD/src/data"
 
 
 def http_get(url: str) -> bytes:
@@ -43,7 +43,7 @@ def load_raw() -> dict:
     raw = {}
     for name in DATASETS:
         h = manifest[name]
-        path = RAW / f"{name}.json"
+        path = RAW / f"{name.replace('/', '_')}.json"
         if old.get(name) != h or not path.exists():
             print(f"  downloading {name} ({h})")
             path.write_bytes(http_get(f"{BASE}/data/umamusume/{name}.{h}.json"))
@@ -411,25 +411,10 @@ def download_images(raw: dict) -> None:
         time.sleep(DELAY)
 
 
-def update_events() -> None:
-    """Fetch the GPL-3.0 event data and keep it with its license notice."""
-    d = DATA / "events"
-    d.mkdir(parents=True, exist_ok=True)
-    for name in ("characters", "supports"):
-        raw = json.loads(http_get(f"{EVENTS_SRC}/{name}.json"))
-        (d / f"{name}.json").write_text(json.dumps(raw, ensure_ascii=False, separators=(",", ":")),
-                                        encoding="utf-8")
-        print(f"  events/{name}: {len(raw)} entries")
-    (d / "NOTICE.md").write_text(
-        "Training event data in this folder comes from "
-        "https://github.com/steve1316/uma-android-automation (src/data), licensed under GPL-3.0.\n"
-        "It is redistributed unmodified (re-serialized) under the same license: "
-        "https://www.gnu.org/licenses/gpl-3.0.html\n", encoding="utf-8")
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-images", action="store_true")
+    ap.add_argument("--full-events", action="store_true", help="refetch every card's events")
     args = ap.parse_args()
     print("fetching data")
     raw = load_raw()
@@ -456,7 +441,8 @@ def main() -> int:
     (DATA / "meta.json").write_text(json.dumps(
         {"updated": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()),
          "hashes": json.loads((RAW / "hashes.json").read_text())}, indent=1))
-    update_events()
+    events.update(http_get, BASE, DATA, raw, full=args.full_events or time.gmtime().tm_wday == 0,
+                  delay=DELAY)
     if not args.no_images:
         download_images(raw)
         build_emojis(raw)
