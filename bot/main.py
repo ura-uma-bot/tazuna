@@ -41,7 +41,7 @@ async def auto_update():
             after = await git("rev-parse", "HEAD")
             if before != after:
                 store.reload()
-                await emojis.sync(client)
+                await emojis.sync(client, store["jp"].outfits)
                 log.info("data updated %s -> %s (%s)", before[:7], after[:7], store.meta["updated"])
         except Exception:
             log.exception("auto update failed")
@@ -250,7 +250,7 @@ async def sync_guild(guild: discord.abc.Snowflake) -> None:
 @client.event
 async def on_ready():
     if not emojis.EMOJI:
-        asyncio.create_task(emojis.sync(client))
+        asyncio.create_task(emojis.sync(client, store["jp"].outfits))
     if not _synced:
         await tree.sync()  # wipe any global copies from earlier versions
     for g in client.guilds:

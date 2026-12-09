@@ -1,40 +1,76 @@
-"""Chibi outfit emojis (assets/emoji/<outfit id>.png) as Application Emojis named u<outfit id>.
+"""Chibi outfit emojis (assets/emoji/<outfit id>.png) as Application Emojis.
 
-On startup and after each data update the bot uploads the ones it doesn't have yet,
-so new outfits get an emoji without anyone doing anything.
+Names are readable: "special_week" for the original outfit, "special_week_summer",
+"mejiro_mcqueen_anime_collab"... (max 32 chars, a number is appended on clashes).
+On startup and after each data update the bot uploads missing emojis and renames
+old ones (e.g. the first "u100101" style names), so new outfits need no manual work.
 """
 import asyncio
 import logging
+import re
 
 import discord
 
 from data import ASSETS
 
 log = logging.getLogger("tazuna.emoji")
-EMOJI: dict[int, str] = {}  # outfit id -> "<:u100101:123...>"
+EMOJI: dict[int, str] = {}  # outfit id -> "<:special_week:123...>"
 _lock = asyncio.Lock()
 
 
-async def sync(client: discord.Client) -> None:
+def _slug(text: str) -> str:
+    return re.sub(r"_+", "_", re.sub(r"[^a-z0-9]+", "_", text.lower())).strip("_")
+
+
+def names_for(outfits: dict) -> dict[int, str]:
+    """outfit id -> unique emoji name (deterministic: outfits processed by id)."""
+    out, used = {}, set()
+    for oid in sorted(outfits):
+        o = outfits[oid]
+        base = _slug(o["name"])
+        version = o.get("version", "Original")
+        name = base if version == "Original" else f"{base}_{_slug(version)}"
+        name = name[:32].rstrip("_")
+        n = 2
+        while name in used:
+            suffix = f"_{n}"
+            name = (name[:32 - len(suffix)].rstrip("_") + suffix)
+            n += 1
+        used.add(name)
+        out[oid] = name
+    return out
+
+
+async def sync(client: discord.Client, outfits: dict) -> None:
     async with _lock:
-        have = {e.name: e for e in await client.fetch_application_emojis()}
-        uploaded = 0
-        for path in sorted((ASSETS / "emoji").glob("*.png")):
-            name = f"u{path.stem}"
-            if name in have:
+        wanted = {oid: n for oid, n in names_for(outfits).items()
+                  if (ASSETS / "emoji" / f"{oid}.png").exists()}
+        by_name = {e.name: e for e in await client.fetch_application_emojis()}
+        renamed = uploaded = 0
+        # rename legacy "u<id>" emojis instead of uploading them again
+        for oid, name in wanted.items():
+            old = by_name.get(f"u{oid}")
+            if old and name not in by_name:
+                try:
+                    by_name[name] = await old.edit(name=name)
+                    del by_name[f"u{oid}"]
+                    renamed += 1
+                except discord.HTTPException as e:
+                    log.warning("could not rename u%s: %s", oid, e)
+        for oid, name in wanted.items():
+            if name in by_name:
                 continue
             try:
-                have[name] = await client.create_application_emoji(name=name, image=path.read_bytes())
+                by_name[name] = await client.create_application_emoji(
+                    name=name, image=(ASSETS / "emoji" / f"{oid}.png").read_bytes())
                 uploaded += 1
             except discord.HTTPException as e:
                 log.warning("could not upload %s: %s", name, e)
-                if e.status == 400 and "maximum" in str(e).lower():
-                    break
         EMOJI.clear()
-        for name, e in have.items():
-            if name.startswith("u") and name[1:].isdigit():
-                EMOJI[int(name[1:])] = str(e)
-        log.info("emojis: %d available, %d uploaded now", len(EMOJI), uploaded)
+        for oid, name in wanted.items():
+            if name in by_name:
+                EMOJI[oid] = str(by_name[name])
+        log.info("emojis: %d available, %d renamed, %d uploaded", len(EMOJI), renamed, uploaded)
 
 
 def of(outfit_id: int | None) -> str:
