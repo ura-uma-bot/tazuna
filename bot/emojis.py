@@ -46,6 +46,9 @@ async def sync(client: discord.Client, outfits: dict) -> None:
         wanted = {oid: n for oid, n in names_for(outfits).items()
                   if (ASSETS / "emoji" / f"{oid}.png").exists()}
         by_name = {e.name: e for e in await client.fetch_application_emojis()}
+        # usable right away (current or legacy names) while renames/uploads run
+        EMOJI.update({oid: str(by_name.get(n) or by_name[f"u{oid}"]) for oid, n in wanted.items()
+                      if n in by_name or f"u{oid}" in by_name})
         renamed = uploaded = 0
         # rename legacy "u<id>" emojis instead of uploading them again
         for oid, name in wanted.items():
