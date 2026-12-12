@@ -235,7 +235,6 @@ async def ac_post(inter: discord.Interaction, current: str):
 @app_commands.describe(name="File in state/posts/", fresh="Delete the old copies in this channel and post again",
                        check="Only check the bot's permissions here, post nothing")
 @app_commands.autocomplete(name=ac_post)
-@app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
 async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False, check: bool = False):
     owners = {int(x) for x in os.environ.get("POST_OWNERS", "").replace(",", " ").split()}
