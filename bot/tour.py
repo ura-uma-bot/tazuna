@@ -41,7 +41,8 @@ def relation_bonus(chars: list[str], groups: list[list[str]], per_pair: int) -> 
     total = 0
     for i, a in enumerate(unique):
         for b in unique[i + 1:]:
-            total += per_pair * sum(1 for g in groups if a in g and b in g)
+            if any(a in g and b in g for g in groups):  # a pair counts once
+                total += per_pair
     return total
 
 
