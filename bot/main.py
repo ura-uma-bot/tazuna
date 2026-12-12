@@ -252,6 +252,8 @@ async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False, c
             return await inter.followup.send("Run this in a normal text channel (it opens a thread).", ephemeral=True)
         lacking = posts.missing_perms(channel)
         kind = "announcement channel" if channel.is_news() else "channel"
+        if not check and not fresh:  # only replacing an old post needs to delete a thread
+            lacking = [x for x in lacking if not x.startswith("Manage Threads")]
         if check or lacking:
             ok = f"✅ I have every permission I need in this {kind}."
             bad = f"❌ Missing in this {kind}:\n" + "\n".join(f"• {x}" for x in lacking)
