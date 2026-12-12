@@ -52,6 +52,7 @@ class Bot(discord.Client):
     async def setup_hook(self):
         self.add_dynamic_items(views.Act, deck.Edit, deck.Pick)  # persistent buttons
         asyncio.create_task(auto_update())
+        asyncio.create_task(posts.run_schedule(self))
 
 
 client = Bot(intents=intents)
@@ -233,10 +234,13 @@ async def ac_post(inter: discord.Interaction, current: str):
 
 @tree.command(name="post", description="Admin: post (or update) a set of linked messages from the server's files")
 @app_commands.describe(name="File in state/posts/", fresh="Delete the old copies in this channel and post again",
-                       check="Only check the bot's permissions here, post nothing")
+                       check="Only check the bot's permissions here, post nothing",
+                       at="Post later: 22:00, 2026-12-12 22:00 or a Discord timestamp (server time zone)",
+                       cancel="Cancel the scheduled post of this file in this channel")
 @app_commands.autocomplete(name=ac_post)
 @app_commands.guild_only()
-async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False, check: bool = False):
+async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False, check: bool = False,
+                   at: str | None = None, cancel: bool = False):
     owners = {int(x) for x in os.environ.get("POST_OWNERS", "").replace(",", " ").split()}
     if inter.user.id not in owners if owners else not inter.user.guild_permissions.manage_guild:
         return await inter.response.send_message("You can't use this command.", ephemeral=True)
@@ -253,10 +257,22 @@ async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False, c
         kind = "announcement channel" if channel.is_news() else "channel"
         if not check and not fresh:  # only replacing an old post needs to delete a thread
             lacking = [x for x in lacking if not x.startswith("Manage Threads")]
+        if cancel:
+            done = posts.cancel(channel.id, name)
+            return await inter.followup.send("Scheduled post cancelled." if done else "Nothing was scheduled here.",
+                                             ephemeral=True)
         if check or lacking:
             ok = f"✅ I have every permission I need in this {kind}."
             bad = f"❌ Missing in this {kind}:\n" + "\n".join(f"• {x}" for x in lacking)
             return await inter.followup.send(bad if lacking else ok, ephemeral=True)
+        if at:
+            when = posts.parse_when(at, float(os.environ.get("POST_TZ", "7")))
+            if not when:
+                return await inter.followup.send("I couldn't read that time. Try `22:00` or `2026-12-12 22:00`.",
+                                                 ephemeral=True)
+            posts.schedule(channel.id, name, fresh, when, inter.user.id)
+            return await inter.followup.send(f"⏰ `{name}` will be posted here <t:{when}:F> (<t:{when}:R>). "
+                                             f"I'll DM you the result.", ephemeral=True)
         msg = await posts.publish(channel, name, fresh)
     except discord.HTTPException as e:
         msg = f"Discord refused: {e}"

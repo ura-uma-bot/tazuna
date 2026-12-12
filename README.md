@@ -35,6 +35,7 @@ Both are read on every call, no restart needed.
 DISCORD_TOKEN=...
 GUILD_ID=...        # optional: sync commands instantly to one server
 POST_OWNERS=...     # optional: Discord user IDs allowed to use /post (default: anyone with Manage Server)
+POST_TZ=7           # optional: time zone (hours from UTC) for /post at:22:00
 ```
 
 ## Data sources & credits

@@ -196,3 +196,75 @@ async def publish(channel: discord.TextChannel, name: str, fresh: bool) -> str:
     note = f" No emoji for: {', '.join(sorted(set(missing)))}." if missing else ""
     return (f"{action.capitalize()}: overview + {len(blocks) - 1} message(s) in thread {thread.mention} "
             f"({sum(shapes)} Discord message(s)).{note}")
+
+
+# ------------------------------------------------------------------ scheduled posts
+SCHEDULE = STATE / "post_schedule.json"
+
+
+def parse_when(text: str, tz_hours: float) -> int | None:
+    """'22:00' (next one, in the server's timezone), '2026-12-12 22:00', a unix time or <t:...>."""
+    import datetime as dt
+    text = text.strip()
+    m = re.fullmatch(r"<t:(\d+)(:\w)?>|(\d{9,11})", text)
+    if m:
+        return int(m.group(1) or m.group(3))
+    tz = dt.timezone(dt.timedelta(hours=tz_hours))
+    now = dt.datetime.now(tz)
+    m = re.fullmatch(r"(?:(\d{4})-(\d{1,2})-(\d{1,2})\s+)?(\d{1,2})[:h](\d{2})", text)
+    if not m:
+        return None
+    y, mo, d, h, mi = m.groups()
+    when = now.replace(hour=int(h), minute=int(mi), second=0, microsecond=0)
+    if y:
+        when = when.replace(year=int(y), month=int(mo), day=int(d))
+    elif when <= now:
+        when += dt.timedelta(days=1)
+    return int(when.timestamp())
+
+
+def jobs() -> list[dict]:
+    return json.loads(SCHEDULE.read_text()) if SCHEDULE.exists() else []
+
+
+def _save_jobs(js: list[dict]) -> None:
+    STATE.mkdir(parents=True, exist_ok=True)
+    SCHEDULE.write_text(json.dumps(js, indent=1))
+
+
+def schedule(channel_id: int, name: str, fresh: bool, at: int, user_id: int) -> None:
+    js = [j for j in jobs() if not (j["channel"] == channel_id and j["name"] == name)]
+    js.append({"channel": channel_id, "name": name, "fresh": fresh, "at": at, "user": user_id})
+    _save_jobs(js)
+
+
+def cancel(channel_id: int, name: str) -> bool:
+    js = jobs()
+    left = [j for j in js if not (j["channel"] == channel_id and j["name"] == name)]
+    _save_jobs(left)
+    return len(left) != len(js)
+
+
+async def run_schedule(client: discord.Client) -> None:
+    """Background loop: publish due jobs and DM the result to whoever scheduled them."""
+    import asyncio
+    import logging
+    import time
+    log = logging.getLogger("tazuna.posts")
+    await client.wait_until_ready()
+    while not client.is_closed():
+        now = time.time()
+        for job in [j for j in jobs() if j["at"] <= now]:
+            cancel(job["channel"], job["name"])  # never run a job twice
+            try:
+                channel = client.get_channel(job["channel"]) or await client.fetch_channel(job["channel"])
+                result = await publish(channel, job["name"], job["fresh"])
+            except Exception as e:  # report anything, keep the loop alive
+                result = f"Scheduled post failed: {e}"
+            log.info("scheduled post %s in %s: %s", job["name"], job["channel"], result)
+            try:
+                user = await client.fetch_user(job["user"])
+                await user.send(f"⏰ `/post {job['name']}` in <#{job['channel']}>: {result}")
+            except discord.HTTPException:
+                pass
+        await asyncio.sleep(20)
