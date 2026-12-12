@@ -8,6 +8,7 @@ from discord import app_commands
 
 import deck
 import emojis
+import posts
 import standings
 import views
 from data import ROOT, Store, search
@@ -224,6 +225,28 @@ async def cmd_deck(inter: discord.Interaction, slot: app_commands.Choice[int] | 
 @tree.command(name="standings", description="Tournament standings")
 async def cmd_standings(inter: discord.Interaction):
     await reply(inter, standings.view())
+
+
+async def ac_post(inter: discord.Interaction, current: str):
+    return [app_commands.Choice(name=n, value=n) for n in posts.available() if current.lower() in n.lower()][:25]
+
+
+@tree.command(name="post", description="Admin: post (or update) a set of linked messages from the server's files")
+@app_commands.describe(name="File in state/posts/", fresh="Delete the old copies in this channel and post again")
+@app_commands.autocomplete(name=ac_post)
+@app_commands.default_permissions(manage_guild=True)
+@app_commands.guild_only()
+async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False):
+    if not inter.user.guild_permissions.manage_guild:
+        return await inter.response.send_message("Only server managers can use this.", ephemeral=True)
+    if name not in posts.available():
+        return await inter.response.send_message(f"No post file named `{name}`.", ephemeral=True)
+    await inter.response.defer(ephemeral=True, thinking=True)
+    try:
+        msg = await posts.publish(inter.channel, name, fresh)
+    except discord.HTTPException as e:
+        msg = f"Discord refused: {e}"
+    await inter.followup.send(msg, ephemeral=True)
 
 
 @tree.command(name="about", description="About Tazuna")

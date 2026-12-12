@@ -1,0 +1,133 @@
+"""/post: the bot posts a set of linked messages (rules, announcements) from a server-only file.
+
+Files live in state/posts/<name>.md (never in git, so unannounced rules stay private):
+
+    First message (the overview). Links: [Scoring]({link:2})
+    =====
+    ## 1 Teams ...
+    =====
+    ## 2 Scoring ... {{Special Week}} wins ...
+
+- Messages are separated by a line containing only "=====". Message 0 is the first one.
+- {link:N} becomes the jump link of message N, so messages can point at each other.
+- {{Uma name}} becomes "<chibi emoji> Uma name" (the name alone if no emoji is found).
+- A message longer than Discord's 2000 characters is split at line breaks; links go to its first part.
+
+Running /post again in the same channel edits the posted messages in place. With fresh:True the
+old copies are deleted and everything is posted again (needed when the number of messages changes).
+"""
+import json
+import re
+
+import discord
+
+import emojis
+import views
+from data import norm
+from tour import STATE
+
+POSTS_DIR = STATE / "posts"
+RECORD = STATE / "posts.json"
+SEP = re.compile(r"^=====\s*$", re.M)
+LIMIT = 2000
+
+
+def available() -> list[str]:
+    return sorted(p.stem for p in POSTS_DIR.glob("*.md")) if POSTS_DIR.exists() else []
+
+
+def _uma_emojis() -> dict[str, str]:
+    """character name -> emoji of its original outfit (JP data, so every Uma is there)."""
+    out = {}
+    for o in sorted(views.STORE["jp"].outfits.values(), key=lambda o: o["id"]):
+        key = norm(o["name"])
+        if key not in out and emojis.of(o["id"]):
+            out[key] = emojis.of(o["id"])
+    return out
+
+
+def render(name: str) -> tuple[list[str], list[str]]:
+    """Return (raw blocks with {link:N} left in, names without an emoji)."""
+    text = (POSTS_DIR / f"{name}.md").read_text(encoding="utf-8")
+    blocks = [b.strip("\n") for b in SEP.split(text) if b.strip()]
+    table, missing = _uma_emojis(), []
+
+    def uma(m: re.Match) -> str:
+        n = m.group(1).strip()
+        e = table.get(norm(n))
+        if not e:
+            missing.append(n)
+        return f"{e} {n}" if e else n
+
+    return [re.sub(r"\{\{(.+?)\}\}", uma, b) for b in blocks], missing
+
+
+def split(text: str) -> list[str]:
+    parts, cur = [], ""
+    for line in text.split("\n"):
+        while len(line) > LIMIT:  # a single huge line: hard cut
+            parts.append(line[:LIMIT])
+            line = line[LIMIT:]
+        if cur and len(cur) + 1 + len(line) > LIMIT:
+            parts.append(cur)
+            cur = line
+        else:
+            cur = f"{cur}\n{line}" if cur else line
+    if cur:
+        parts.append(cur)
+    return parts
+
+
+def _fill(block: str, urls: dict[int, str]) -> str:
+    return re.sub(r"\{link:(\d+)\}", lambda m: urls.get(int(m.group(1)), "#"), block)
+
+
+def _load() -> dict:
+    return json.loads(RECORD.read_text()) if RECORD.exists() else {}
+
+
+def _save(rec: dict) -> None:
+    STATE.mkdir(parents=True, exist_ok=True)
+    RECORD.write_text(json.dumps(rec, indent=1))
+
+
+async def publish(channel: discord.TextChannel, name: str, fresh: bool) -> str:
+    blocks, missing = render(name)
+    # Length check with a full-size link in place of every {link:N}
+    probe = [split(_fill(b, {i: "https://discord.com/channels/" + "1" * 60 for i in range(len(blocks))}))
+             for b in blocks]
+    shapes = [len(p) for p in probe]
+    key = f"{channel.id}:{name}"
+    rec = _load()
+    old = rec.get(key)
+    none = discord.AllowedMentions.none()
+
+    if old and not fresh and [len(x) for x in old] == shapes:
+        msgs = [[await channel.fetch_message(i) for i in ids] for ids in old]
+        action = "edited"
+    else:
+        if old and not fresh:
+            return (f"The layout changed ({sum(map(len, old))} → {sum(shapes)} messages). "
+                    f"Run `/post {name} fresh:True` to delete the old copies and post again.")
+        if old:
+            for ids in old:
+                for i in ids:
+                    try:
+                        await (await channel.fetch_message(i)).delete()
+                    except discord.HTTPException:
+                        pass
+        msgs = []
+        for parts in probe:  # placeholders first; real text (with links) is set below
+            msgs.append([await channel.send("…", allowed_mentions=none) for _ in parts])
+        action = "posted"
+
+    urls = {n: m[0].jump_url for n, m in enumerate(msgs)}
+    for n, block in enumerate(blocks):
+        parts = split(_fill(block, urls))
+        parts += ["\u200b"] * (len(msgs[n]) - len(parts))  # real links are shorter than the probe
+        for msg, text in zip(msgs[n], parts):
+            await msg.edit(content=text, allowed_mentions=none, suppress=True)
+    rec[key] = [[m.id for m in ms] for ms in msgs]
+    _save(rec)
+    note = f" No emoji for: {', '.join(sorted(set(missing)))}." if missing else ""
+    return f"{action.capitalize()} {len(blocks)} message(s) ({sum(shapes)} Discord message(s)).{note}"
