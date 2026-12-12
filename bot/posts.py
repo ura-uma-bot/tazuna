@@ -154,10 +154,18 @@ async def publish(channel: discord.TextChannel, name: str, fresh: bool) -> str:
                     except discord.HTTPException:
                         pass
         # placeholders first; the real text (with links) is set below
-        msgs = [[await channel.send("…", allowed_mentions=none) for _ in probe[0]]]
-        thread = await msgs[0][0].create_thread(name=_thread_name(blocks[0]), auto_archive_duration=10080)
-        for parts in probe[1:]:
-            msgs.append([await thread.send("…", allowed_mentions=none) for _ in parts])
+        msgs, thread = [], None
+        try:
+            msgs.append([await channel.send("…", allowed_mentions=none) for _ in probe[0]])
+            thread = await msgs[0][0].create_thread(name=_thread_name(blocks[0]), auto_archive_duration=10080)
+            for parts in probe[1:]:
+                msgs.append([await thread.send("…", allowed_mentions=none) for _ in parts])
+        except discord.HTTPException:
+            if thread:  # clean up the half-made post
+                await thread.delete()
+            for m in (msgs[0] if msgs else []):
+                await m.delete()
+            raise
         action = "posted"
 
     urls = {n: m[0].jump_url for n, m in enumerate(msgs)}

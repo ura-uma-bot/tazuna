@@ -243,7 +243,12 @@ async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False):
         return await inter.response.send_message(f"No post file named `{name}`.", ephemeral=True)
     await inter.response.defer(ephemeral=True, thinking=True)
     try:
-        msg = await posts.publish(inter.channel, name, fresh)
+        channel = inter.channel
+        if isinstance(channel, discord.Thread):  # run inside the rules thread = work on its channel
+            channel = channel.parent
+        if not isinstance(channel, (discord.TextChannel,)):
+            return await inter.followup.send("Run this in a normal text channel (it opens a thread).", ephemeral=True)
+        msg = await posts.publish(channel, name, fresh)
     except discord.HTTPException as e:
         msg = f"Discord refused: {e}"
     await inter.followup.send(msg, ephemeral=True)
