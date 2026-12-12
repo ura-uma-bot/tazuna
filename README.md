@@ -34,6 +34,7 @@ Both are read on every call, no restart needed.
 ```
 DISCORD_TOKEN=...
 GUILD_ID=...        # optional: sync commands instantly to one server
+POST_OWNERS=...     # optional: Discord user IDs allowed to use /post (default: anyone with Manage Server)
 ```
 
 ## Data sources & credits

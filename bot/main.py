@@ -237,8 +237,9 @@ async def ac_post(inter: discord.Interaction, current: str):
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
 async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False):
-    if not inter.user.guild_permissions.manage_guild:
-        return await inter.response.send_message("Only server managers can use this.", ephemeral=True)
+    owners = {int(x) for x in os.environ.get("POST_OWNERS", "").replace(",", " ").split()}
+    if inter.user.id not in owners if owners else not inter.user.guild_permissions.manage_guild:
+        return await inter.response.send_message("You can't use this command.", ephemeral=True)
     if name not in posts.available():
         return await inter.response.send_message(f"No post file named `{name}`.", ephemeral=True)
     await inter.response.defer(ephemeral=True, thinking=True)
