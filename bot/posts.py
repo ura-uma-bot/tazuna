@@ -106,6 +106,17 @@ def _save(rec: dict) -> None:
     RECORD.write_text(json.dumps(rec, indent=1))
 
 
+NEEDED = {"view_channel": "View Channel", "send_messages": "Send Messages",
+          "read_message_history": "Read Message History", "create_public_threads": "Create Public Threads",
+          "send_messages_in_threads": "Send Messages in Threads", "add_reactions": "Add Reactions",
+          "manage_threads": "Manage Threads (to update/replace the thread later)"}
+
+
+def missing_perms(channel: discord.TextChannel) -> list[str]:
+    perms = channel.permissions_for(channel.guild.me)
+    return [label for attr, label in NEEDED.items() if not getattr(perms, attr)]
+
+
 def _thread_name(main: str) -> str:
     first = next((l for l in main.split("\n") if l.strip()), "Rules")
     title = re.sub(r"[#*_`]", "", first).strip()

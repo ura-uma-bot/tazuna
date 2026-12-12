@@ -232,11 +232,12 @@ async def ac_post(inter: discord.Interaction, current: str):
 
 
 @tree.command(name="post", description="Admin: post (or update) a set of linked messages from the server's files")
-@app_commands.describe(name="File in state/posts/", fresh="Delete the old copies in this channel and post again")
+@app_commands.describe(name="File in state/posts/", fresh="Delete the old copies in this channel and post again",
+                       check="Only check the bot's permissions here, post nothing")
 @app_commands.autocomplete(name=ac_post)
 @app_commands.default_permissions(manage_guild=True)
 @app_commands.guild_only()
-async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False):
+async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False, check: bool = False):
     owners = {int(x) for x in os.environ.get("POST_OWNERS", "").replace(",", " ").split()}
     if inter.user.id not in owners if owners else not inter.user.guild_permissions.manage_guild:
         return await inter.response.send_message("You can't use this command.", ephemeral=True)
@@ -249,6 +250,12 @@ async def cmd_post(inter: discord.Interaction, name: str, fresh: bool = False):
             channel = channel.parent
         if not isinstance(channel, (discord.TextChannel,)):
             return await inter.followup.send("Run this in a normal text channel (it opens a thread).", ephemeral=True)
+        lacking = posts.missing_perms(channel)
+        kind = "announcement channel" if channel.is_news() else "channel"
+        if check or lacking:
+            ok = f"✅ I have every permission I need in this {kind}."
+            bad = f"❌ Missing in this {kind}:\n" + "\n".join(f"• {x}" for x in lacking)
+            return await inter.followup.send(bad if lacking else ok, ephemeral=True)
         msg = await posts.publish(channel, name, fresh)
     except discord.HTTPException as e:
         msg = f"Discord refused: {e}"
