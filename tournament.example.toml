@@ -6,6 +6,7 @@ id = "alice"
 name = "Alice"
 umas = ["Example Uma", "Another Uma"]   # character names, as used in rules.toml
 fans = [250000, 180000]                 # optional tie-break for personal standings
+long = ["A", "C"]                       # optional Long aptitude, used with final_min_long in rules.toml
 
 [[team]]
 id = "bob"

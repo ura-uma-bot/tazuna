@@ -36,6 +36,9 @@ def title(default: str = "") -> str:
     return t.get("name", default) if t.get("announced") else default
 
 
+GRADES = ["S", "A", "B", "C", "D", "E", "F", "G"]
+
+
 def relation_bonus(chars: list[str], groups: list[list[str]], per_pair: int) -> int:
     unique = sorted(set(chars))
     total = 0
@@ -59,9 +62,11 @@ def compute(t: dict) -> dict:
     per_race = r.get("epithet_points_per_race", 1)
     groups = [g["umas"] for g in r.get("relation", [])]
     per_pair = r.get("relation_points", 1)
+    need_long = (r.get("final_min_long") or "").upper() or None  # e.g. "B": finale only for Long >= B
 
     teams = {tm["id"]: {"id": tm["id"], "name": tm.get("name", tm["id"]), "points": 0,
-                        "race": 0, "bonus": [], "umas": tm["umas"], "fans": tm.get("fans", [])}
+                        "race": 0, "bonus": [], "umas": tm["umas"], "fans": tm.get("fans", []),
+                        "long": [a.upper() for a in tm.get("long", [])]}
              for tm in t.get("team", [])}
     personal, wins = {}, {}
     for tid, tm in teams.items():
@@ -123,6 +128,9 @@ def compute(t: dict) -> dict:
     for (tid, slot), pts in personal.items():
         tm = teams[tid]
         fans = tm["fans"][slot - 1] if len(tm["fans"]) >= slot else 0
-        umas.append({"team": tm["name"], "uma": tm["umas"][slot - 1], "points": pts, "fans": fans})
+        apt = tm["long"][slot - 1] if len(tm["long"]) >= slot else None
+        eligible = not need_long or apt is None or GRADES.index(apt) <= GRADES.index(need_long)
+        umas.append({"team": tm["name"], "uma": tm["umas"][slot - 1], "points": pts, "fans": fans,
+                     "eligible": eligible})
     umas.sort(key=lambda u: (-u["points"], -u["fans"]))
     return {"teams": sorted(teams.values(), key=lambda x: -x["points"]), "umas": umas}
