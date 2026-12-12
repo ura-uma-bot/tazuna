@@ -13,6 +13,7 @@ Files live in state/posts/<name>.md (never in git, so unannounced rules stay pri
 - {{Uma name}} becomes "<chibi emoji> Uma name" (the name alone if no emoji is found).
 - A message longer than Discord's 2000 characters is split at line breaks; links go to its first part.
 
+Message 0 is posted in the channel and a thread is opened on it for messages 1..N.
 Running /post again in the same channel edits the posted messages in place. With fresh:True the
 old copies are deleted and everything is posted again (needed when the number of messages changes).
 """
@@ -91,7 +92,18 @@ def _save(rec: dict) -> None:
     RECORD.write_text(json.dumps(rec, indent=1))
 
 
+def _thread_name(main: str) -> str:
+    first = next((l for l in main.split("\n") if l.strip()), "Rules")
+    title = re.sub(r"[#*_`]", "", first).strip()
+    return f"{title} — full rules"[:100]
+
+
+async def _fetch(where, ids: list[int]) -> list[discord.Message]:
+    return [await where.fetch_message(i) for i in ids]
+
+
 async def publish(channel: discord.TextChannel, name: str, fresh: bool) -> str:
+    """Message 0 goes in the channel; a thread is opened on it and holds messages 1..N."""
     blocks, missing = render(name)
     # Length check with a full-size link in place of every {link:N}
     probe = [split(_fill(b, {i: "https://discord.com/channels/" + "1" * 60 for i in range(len(blocks))}))
@@ -100,25 +112,38 @@ async def publish(channel: discord.TextChannel, name: str, fresh: bool) -> str:
     key = f"{channel.id}:{name}"
     rec = _load()
     old = rec.get(key)
+    if isinstance(old, list):  # layout from before threads: always repost
+        old = {"thread": None, "msgs": old}
+        fresh = True
     none = discord.AllowedMentions.none()
 
-    if old and not fresh and [len(x) for x in old] == shapes:
-        msgs = [[await channel.fetch_message(i) for i in ids] for ids in old]
+    if old and not fresh and [len(x) for x in old["msgs"]] == shapes:
+        thread = await channel.guild.fetch_channel(old["thread"])
+        if getattr(thread, "archived", False):
+            await thread.edit(archived=False)
+        msgs = [await _fetch(channel, old["msgs"][0])] + [await _fetch(thread, ids) for ids in old["msgs"][1:]]
         action = "edited"
     else:
         if old and not fresh:
-            return (f"The layout changed ({sum(map(len, old))} → {sum(shapes)} messages). "
+            return (f"The layout changed ({sum(map(len, old['msgs']))} → {sum(shapes)} messages). "
                     f"Run `/post {name} fresh:True` to delete the old copies and post again.")
         if old:
-            for ids in old:
+            try:
+                if old.get("thread"):
+                    await (await channel.guild.fetch_channel(old["thread"])).delete()
+            except discord.HTTPException:
+                pass
+            for ids in old["msgs"]:
                 for i in ids:
                     try:
                         await (await channel.fetch_message(i)).delete()
                     except discord.HTTPException:
                         pass
-        msgs = []
-        for parts in probe:  # placeholders first; real text (with links) is set below
-            msgs.append([await channel.send("…", allowed_mentions=none) for _ in parts])
+        # placeholders first; the real text (with links) is set below
+        msgs = [[await channel.send("…", allowed_mentions=none) for _ in probe[0]]]
+        thread = await msgs[0][0].create_thread(name=_thread_name(blocks[0]), auto_archive_duration=10080)
+        for parts in probe[1:]:
+            msgs.append([await thread.send("…", allowed_mentions=none) for _ in parts])
         action = "posted"
 
     urls = {n: m[0].jump_url for n, m in enumerate(msgs)}
@@ -127,7 +152,8 @@ async def publish(channel: discord.TextChannel, name: str, fresh: bool) -> str:
         parts += ["\u200b"] * (len(msgs[n]) - len(parts))  # real links are shorter than the probe
         for msg, text in zip(msgs[n], parts):
             await msg.edit(content=text, allowed_mentions=none, suppress=True)
-    rec[key] = [[m.id for m in ms] for ms in msgs]
+    rec[key] = {"thread": thread.id, "msgs": [[m.id for m in ms] for ms in msgs]}
     _save(rec)
     note = f" No emoji for: {', '.join(sorted(set(missing)))}." if missing else ""
-    return f"{action.capitalize()} {len(blocks)} message(s) ({sum(shapes)} Discord message(s)).{note}"
+    return (f"{action.capitalize()}: overview + {len(blocks) - 1} message(s) in thread {thread.mention} "
+            f"({sum(shapes)} Discord message(s)).{note}")
