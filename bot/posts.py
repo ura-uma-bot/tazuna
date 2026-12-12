@@ -11,6 +11,8 @@ Files live in state/posts/<name>.md (never in git, so unannounced rules stay pri
 - Messages are separated by a line containing only "=====". Message 0 is the first one.
 - {link:N} becomes the jump link of message N, so messages can point at each other.
 - {{Uma name}} becomes "<chibi emoji> Uma name" (the name alone if no emoji is found).
+- A line "@react <Uma name or emoji>" is not shown: the bot reacts to that message with it
+  (e.g. for a vote). Several lines = several reactions.
 - A message longer than Discord's 2000 characters is split at line breaks; links go to its first part.
 
 Message 0 is posted in the channel and a thread is opened on it for messages 1..N.
@@ -47,10 +49,22 @@ def _uma_emojis() -> dict[str, str]:
     return out
 
 
+def reactions(name: str) -> dict[int, list[str]]:
+    """Block number -> emojis the bot reacts with ("@react <Uma name or emoji>" lines)."""
+    text = (POSTS_DIR / f"{name}.md").read_text(encoding="utf-8")
+    blocks = [b for b in SEP.split(text) if b.strip()]
+    table, out = _uma_emojis(), {}
+    for n, b in enumerate(blocks):
+        for m in re.finditer(r"^@react\s+(.+?)\s*$", b, re.M):
+            v = m.group(1)
+            out.setdefault(n, []).append(table.get(norm(v), v))
+    return out
+
+
 def render(name: str) -> tuple[list[str], list[str]]:
     """Return (raw blocks with {link:N} left in, names without an emoji)."""
     text = (POSTS_DIR / f"{name}.md").read_text(encoding="utf-8")
-    blocks = [b.strip("\n") for b in SEP.split(text) if b.strip()]
+    blocks = [re.sub(r"^@react\s+.+\n?", "", b, flags=re.M).strip("\n") for b in SEP.split(text) if b.strip()]
     table, missing = _uma_emojis(), []
 
     def uma(m: re.Match) -> str:
@@ -152,6 +166,12 @@ async def publish(channel: discord.TextChannel, name: str, fresh: bool) -> str:
         parts += ["\u200b"] * (len(msgs[n]) - len(parts))  # real links are shorter than the probe
         for msg, text in zip(msgs[n], parts):
             await msg.edit(content=text, allowed_mentions=none, suppress=True)
+    for n, emos in reactions(name).items():
+        for e in emos:
+            try:
+                await msgs[n][-1].add_reaction(e)
+            except discord.HTTPException:
+                pass
     rec[key] = {"thread": thread.id, "msgs": [[m.id for m in ms] for ms in msgs]}
     _save(rec)
     note = f" No emoji for: {', '.join(sorted(set(missing)))}." if missing else ""
