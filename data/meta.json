@@ -1,13 +1,13 @@
 {
- "updated": "2026-12-29 10:50 UTC",
+ "updated": "2027-01-01 10:57 UTC",
  "hashes": {
-  "skills": "dd846bf0",
-  "support-cards": "27267c46",
-  "character-cards": "f0d46734",
-  "characters": "6263f31a",
+  "skills": "3c0509a2",
+  "support-cards": "f3d80a0b",
+  "character-cards": "28747c01",
+  "characters": "72acf0f2",
   "races": "0f471fb6",
   "support_effects": "ca447e53",
-  "ura-objectives": "2d83b6b7",
+  "ura-objectives": "16d2ae6e",
   "status-effects": "ece72022",
   "dict/te_names_by_id_en": "06077a2a"
  }
